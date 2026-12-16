@@ -229,6 +229,27 @@
       jm = v("m");
     return Jalali.toISO(jy, jm, Math.min(v("d"), Jalali.monthLength(jy, jm)));
   }
+  /** Optional due date: a checkbox reveals the date pickers. */
+  function dueField(name, iso, fallback) {
+    const on = !!iso;
+    return `<div class="field"><div class="lbl">سررسید</div>
+      <label class="check" style="margin-bottom:10px"><input type="checkbox" name="${name}On" data-duetoggle${on ? " checked" : ""}> تعیین تاریخ سررسید</label>
+      <div data-duebox${on ? "" : " hidden"}>${dateField(name, iso || fallback)}</div></div>`;
+  }
+  const readDue = (form, name) =>
+    form.elements[name + "On"] && form.elements[name + "On"].checked
+      ? readDate(form, name)
+      : null;
+  const dueWhen = (days) =>
+    days < 0
+      ? `${fa(-days)} روز از سررسید گذشته`
+      : days === 0
+        ? "امروز سررسید است"
+        : `${fa(days)} روز دیگر سررسید می‌شود`;
+  function dueLine(iso) {
+    const days = Store.daysUntil(iso);
+    return `<small class="due ${days < 0 ? "late" : days <= 3 ? "soon" : ""}">سررسید: ${Jalali.format(iso)}، ${dueWhen(days)}</small>`;
+  }
   function refreshDays(box) {
     const dSel = $('[data-part="d"]', box);
     const jy = Number($('[data-part="y"]', box).value),
@@ -364,6 +385,23 @@
         `قسط «${esc(d.inst.title)}»، ${when}`,
       );
     });
+    const others = Store.dueOthers()
+      .filter((x) => !Store.isDismissed(`${x.kind}:${x.item.id}:${x.due}`))
+      .slice(0, Math.max(0, 2 - dues.length));
+    others.forEach((x) => {
+      const label =
+        x.kind === "goal"
+          ? `هدف «${esc(x.item.title)}»`
+          : x.item.dir === "lent"
+            ? `طلب از «${esc(x.item.person)}»`
+            : `بدهی به «${esc(x.item.person)}»`;
+      html += banner(
+        "",
+        x.kind === "goal" ? "gotoGoals" : "gotoDebts",
+        `${x.kind}:${x.item.id}:${x.due}`,
+        `${label}، ${dueWhen(x.days)}`,
+      );
+    });
     const st = Store.state;
     const since =
       Math.max(
@@ -373,6 +411,7 @@
       ) || Date.now();
     if (
       !dues.length &&
+      !others.length &&
       st.transactions.length >= 5 &&
       Date.now() - since > 30 * 864e5
     ) {
@@ -597,8 +636,8 @@
       html += `<p class="note" style="text-align:center;margin-top:16px">برای هر دسته‌ی هزینه می‌توانید در «تنظیمات» بودجه‌ی ماهانه تعیین کنید.</p>`;
     }
 
-    // bars: the 6 months ending at the viewed month, with a y axis
-    const months = Store.lastMonths(idx, 6);
+    // bars: the 3 months ending at the viewed month, with a y axis; tap a bar for its exact value
+    const months = Store.lastMonths(idx, 3);
     const top = niceTop(
       Math.max(0, ...months.flatMap((m) => [m.income, m.expense])),
     );
@@ -606,7 +645,7 @@
     const emptyChart = !months.some((m) => m.income > 0 || m.expense > 0);
     const tickText = (v) =>
       emptyChart || isZero(v) ? DASH : `${compactMoney(v)} ${Store.unitLabel()}`;
-    html += `<div class="section-title">درآمد و هزینه‌ی ۶ ماه اخیر</div><div class="card">
+    html += `<div class="section-title">درآمد و هزینه‌ی ۳ ماه اخیر</div><div class="card">
       <div class="chart">
         <div class="yaxis">${ticks.map((v, k) => `<span style="top:${100 - k * 25}%">${tickText(v)}</span>`).join("")}</div>
         <div class="plot">
@@ -615,10 +654,19 @@
             .map(
               (m) =>
                 `<div class="col ${m.idx === idx ? "cur" : ""}">
-            <div class="pair"><i class="inc" style="height:${(m.income / top) * 100}%"></i><i class="exp" style="height:${(m.expense / top) * 100}%"></i></div>
+            <div class="pair">${[
+              ["income", m.income],
+              ["expense", m.expense],
+            ]
+              .map(
+                ([kind, v]) =>
+                  `<button type="button" class="bhit" data-act="barTip" data-kind="${kind}" data-m="${m.idx}" data-v="${v}" aria-label="${kind === "income" ? "درآمد" : "هزینه"} ${Jalali.MONTHS[m.jm - 1]}"><i class="${kind === "income" ? "inc" : "exp"}" style="height:${(v / top) * 100}%"></i></button>`,
+              )
+              .join("")}</div>
             <label>${Jalali.MONTHS[m.jm - 1]}</label></div>`,
             )
             .join("")}</div>
+          <div class="bartip" hidden></div>
         </div>
       </div>
       <div class="key"><span><i style="background:var(--inc)"></i>درآمد</span><span><i style="background:var(--exp)"></i>هزینه</span></div></div>`;
@@ -831,6 +879,7 @@
         return `<div class="item">
         <div class="head"><b>${esc(d.person)}</b><span class="amt ${d.dir === "lent" ? "income" : ""}" style="${d.dir === "borrowed" ? "color:var(--exp)" : ""}">${money(d.amount)}</span></div>
         <div class="meta"><span>${d.dir === "lent" ? "به من بدهکار است" : "من بدهکارم"}، ${Jalali.format(d.date)}</span></div>
+        ${!d.settled && d.due ? dueLine(d.due) : ""}
         ${d.note ? `<small>${esc(d.note)}</small>` : ""}
         ${d.settled && d.settledAt ? `<small>تسویه: ${Jalali.format(d.settledAt)}${a ? `، ${esc(accName(a))}` : ""}</small>` : ""}
         <div class="actions"><button class="btn ${d.settled ? "ghost " : ""}sm" data-act="${d.settled ? "reopenDebt" : "settleDebt"}" data-id="${d.id}">${d.settled ? "برگرداندن" : "تسویه شد ✓"}</button><button class="btn ghost sm" data-act="editDebt" data-id="${d.id}">ویرایش</button></div></div>`;
@@ -840,7 +889,8 @@
         .sort((x, y) =>
           showDone
             ? (y.settledAt || "").localeCompare(x.settledAt || "")
-            : x.date.localeCompare(y.date),
+            : (x.due || "9999").localeCompare(y.due || "9999") ||
+              x.date.localeCompare(y.date),
         );
       html += list.length
         ? `<div class="list">${list.map(row).join("")}</div>`
@@ -903,6 +953,7 @@
         return `<div class="item"><div class="head"><b>${esc(g.title)}</b><span class="chip ${p >= 100 ? "ok" : ""}">${p === 0 ? DASH : `${fa(Math.min(p, 100))}٪`}</span></div>
           <div class="bar"><i style="width:${Math.min(100, p)}%"></i></div>
           <div class="meta"><span>${isZero(g.saved) ? `${DASH} از ${money(g.target)}` : `${money(g.saved)} از ${money(g.target)} ${Store.unitLabel()}`}</span><span>${g.target > g.saved ? `${money(g.target - g.saved)} مانده` : ""}</span></div>
+          ${g.due && g.saved < g.target ? dueLine(g.due) : ""}
           <div class="actions"><button class="btn sm" data-act="addToGoal" data-id="${g.id}">افزودن مبلغ</button><button class="btn ghost sm" data-act="editGoal" data-id="${g.id}">ویرایش</button></div></div>`;
       };
       const list = goals.filter((g) => g.saved >= g.target === showDone);
@@ -1014,7 +1065,8 @@
     $("#fab").classList.remove("away");
     $("#fab2").classList.remove("away");
     const badge = $('.tab[data-tab="plans"] .badge');
-    badge.hidden = Store.dueSoon().length === 0;
+    badge.hidden =
+      Store.dueSoon().length + Store.dueOthers().length === 0;
     ({
       home: renderHome,
       reports: renderReports,
@@ -1259,7 +1311,8 @@
         ${field("نام شخص", textInput("person", d ? d.person : "", "مثال: علی"))}
         ${moneyField("amount", d ? d.amount : 0)}
         ${field("یادداشت (اختیاری)", textInput("note", d ? d.note : ""))}
-        ${field("تاریخ", dateField("date", d ? d.date : today(), true))}
+        ${field("تاریخ ثبت", dateField("date", d ? d.date : today(), true))}
+        ${dueField("due", d ? d.due : null, Jalali.addMonths(today(), 1))}
         ${hasTx ? field("حساب (اختیاری)", accountChips("acc", ot ? ot.accountId || null : null)) : ""}
         ${d ? "" : `<label class="check" style="margin-bottom:14px"><input type="checkbox" name="record" checked> ثبت در تراکنش‌ها (بدهی به‌عنوان درآمد و طلب به‌عنوان هزینه)</label>`}
         <div class="stack"><button class="btn" type="submit">ذخیره</button>${d ? `<button class="btn danger" type="button" data-act="delDebt" data-id="${id}">حذف</button>` : ""}</div>
@@ -1293,6 +1346,7 @@
         ${field("عنوان", textInput("title", g ? g.title : "", "مثال: خرید لپ‌تاپ"))}
         ${moneyField("target", g ? g.target : 0, "مبلغ هدف")}
         ${moneyField("saved", g ? g.saved : 0, "مبلغ پس‌انداز تاکنون")}
+        ${dueField("due", g ? g.due : null, Jalali.addMonths(today(), 3))}
         <div class="stack"><button class="btn" type="submit">ذخیره</button>${g ? `<button class="btn danger" type="button" data-act="delGoal" data-id="${id}">حذف</button>` : ""}</div>
       </form>`,
     );
@@ -1419,6 +1473,41 @@
       ui.tab = "plans";
       ui.plansTab = "installments";
       render();
+    },
+    gotoDebts() {
+      ui.tab = "plans";
+      ui.plansTab = "debts";
+      render();
+    },
+    gotoGoals() {
+      ui.tab = "plans";
+      ui.plansTab = "goals";
+      render();
+    },
+    barTip(el) {
+      const tip = $(".bartip");
+      if (!tip) return;
+      const key = `${el.dataset.kind}:${el.dataset.m}`;
+      if (!tip.hidden && tip.dataset.key === key) {
+        tip.hidden = true;
+        return;
+      }
+      const v = Number(el.dataset.v);
+      const j = Jalali.fromIdx(Number(el.dataset.m));
+      tip.dataset.key = key;
+      tip.className = `bartip ${el.dataset.kind}`;
+      tip.innerHTML = `<small>${el.dataset.kind === "income" ? "درآمد" : "هزینه"} ${Jalali.MONTHS[j.jm - 1]}</small><b>${moneyZ(v)}${isZero(v) ? "" : ` ${Store.unitLabel()}`}</b>`;
+      tip.hidden = false;
+      const plot = tip.parentElement.getBoundingClientRect();
+      const hit = el.getBoundingClientRect();
+      const bar = el.querySelector("i").getBoundingClientRect();
+      const half = tip.offsetWidth / 2;
+      const x = Math.min(
+        Math.max(hit.left + hit.width / 2 - plot.left, half),
+        plot.width - half,
+      );
+      tip.style.left = `${x}px`;
+      tip.style.top = `${Math.max(bar.top - plot.top - 8, tip.offsetHeight)}px`;
     },
     gotoBackup() {
       ui.tab = "settings";
@@ -1660,6 +1749,12 @@
   };
 
   document.addEventListener("click", (e) => {
+    if (!e.target.closest(".bhit")) {
+      const tip = $(".bartip");
+      if (tip) tip.hidden = true;
+    }
+  });
+  document.addEventListener("click", (e) => {
     const seg = e.target.closest(".seg button[data-v]");
     if (seg && !seg.dataset.act) {
       const box = seg.parentElement;
@@ -1745,12 +1840,18 @@
         toast("تاریخ نمی‌تواند در آینده باشد");
         return;
       }
+      const due = readDue(f, "due");
+      if (due && due < readDate(f, "date")) {
+        toast("سررسید نمی‌تواند قبل از تاریخ ثبت باشد");
+        return;
+      }
       const data = {
         person,
         amount,
         dir: segValue(f, "dir"),
         note: f.elements.note.value.trim(),
         date: readDate(f, "date"),
+        due,
       };
       if (f.dataset.id) data.id = f.dataset.id;
       const record = f.elements.record ? f.elements.record.checked : false;
@@ -1808,7 +1909,7 @@
         toast("مبلغ هدف را وارد کنید");
         return;
       }
-      const data = { title, target, saved };
+      const data = { title, target, saved, due: readDue(f, "due") };
       if (f.dataset.id) data.id = f.dataset.id;
       Store.saveGoal(data);
       closeSheet();
@@ -1846,6 +1947,10 @@
   });
   document.addEventListener("change", (e) => {
     const el = e.target;
+    if (el.matches("[data-duetoggle]")) {
+      el.closest(".field").querySelector("[data-duebox]").hidden = !el.checked;
+      return;
+    }
     if (el.matches(".date select")) {
       if (el.dataset.part !== "d") refreshDays(el.parentElement);
       return;

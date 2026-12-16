@@ -570,6 +570,20 @@ const Store = (() => {
       .sort((a, b) => a.days - b.days);
   }
 
+  /** Unsettled debts and unfinished goals whose due date is near or past. */
+  function dueOthers(withinDays = 3) {
+    const out = [];
+    state.debts.forEach((d) => {
+      if (!d.settled && d.due)
+        out.push({ kind: "debt", item: d, due: d.due, days: daysUntil(d.due) });
+    });
+    state.goals.forEach((g) => {
+      if (g.due && g.saved < g.target)
+        out.push({ kind: "goal", item: g, due: g.due, days: daysUntil(g.due) });
+    });
+    return out.filter((x) => x.days <= withinDays).sort((a, b) => a.days - b.days);
+  }
+
   // ---------- goals ----------
   const goals = () => state.goals;
   function saveGoal(data) {
@@ -758,6 +772,7 @@ const Store = (() => {
     deleteInstallment,
     payInstallment,
     dueSoon,
+    dueOthers,
     goals,
     saveGoal,
     addToGoal,
