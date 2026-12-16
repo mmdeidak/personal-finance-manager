@@ -1171,16 +1171,60 @@ body.gated .fab {
 .chart .bars {
   position: relative;
 }
-/* six columns: tighter gaps and smaller month names */
-.chart .bars {
-  gap: 4px;
+/* tappable bars + value tooltip */
+.bars .pair .bhit {
+  width: 36%;
+  max-width: 44px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.chart .bars .pair {
-  gap: 3px;
+.bars .pair .bhit i {
+  width: 100%;
+  max-width: none;
 }
-.chart .bars label {
-  font-size: 10.5px;
-  margin-top: 8px;
+.chart .plot .bartip {
+  position: absolute;
+  z-index: 5;
+  transform: translate(-50%, -100%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.chart .plot .bartip[hidden] {
+  display: none;
+}
+.chart .plot .bartip small {
+  display: block;
+  opacity: 0.75;
+  font-size: 11px;
+}
+.chart .plot .bartip b {
+  font-size: 13px;
+}
+/* due dates on debts and goals */
+.due {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.due.soon {
+  color: #d9902f;
+}
+.due.late {
+  color: var(--exp);
 }
 .chg {
   display: block;
