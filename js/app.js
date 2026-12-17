@@ -604,9 +604,6 @@
         )
         .join("")}</div>`;
       html += `<p class="note" style="margin:8px 0 0">برای دیدن تراکنش‌های هر دسته روی آن بزنید.</p>`;
-      // budget hint belongs with the other category hint, only when no budget exists yet
-      if (!budgeted.length && items.some((it) => it.catId && Store.cat(it.catId)))
-        html += `<p class="note" style="margin:8px 0 0">برای هر دسته‌ی هزینه می‌توانید در «تنظیمات» بودجه‌ی ماهانه تعیین کنید.</p>`;
     }
     html += `</div>`;
 
@@ -669,7 +666,7 @@
           <div class="bartip" hidden></div>
         </div>
       </div>
-      <div class="key"><span><i style="background:var(--inc)"></i>درآمد</span><span><i style="background:var(--exp)"></i>هزینه</span></div></div>`;
+      <div class="key"><span><i style="background:var(--inc)"></i>درآمد</span><span><i style="background:var(--exp)"></i>هزینه</span></div>${emptyChart ? "" : `<p class="note" style="margin:8px 0 0">برای دیدن مقدار دقیق، روی هر ستون بزنید.</p>`}</div>`;
     view.innerHTML = html;
   }
 
