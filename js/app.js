@@ -666,7 +666,7 @@
           <div class="bartip" hidden></div>
         </div>
       </div>
-      <div class="key"><span><i style="background:var(--inc)"></i>درآمد</span><span><i style="background:var(--exp)"></i>هزینه</span></div>${emptyChart ? "" : `<p class="note" style="margin:8px 0 0">برای دیدن مقدار دقیق، روی هر ستون بزنید.</p>`}</div>`;
+      <div class="key" style="justify-content:flex-end"><span><i style="background:var(--inc)"></i>درآمد</span><span><i style="background:var(--exp)"></i>هزینه</span></div>${emptyChart ? "" : `<p class="note" style="margin:8px 0 0">برای دیدن مقدار دقیق، روی هر ستون بزنید.</p>`}</div>`;
     view.innerHTML = html;
   }
 
