@@ -248,7 +248,7 @@
         : `${fa(days)} روز دیگر سررسید می‌شود`;
   function dueLine(iso) {
     const days = Store.daysUntil(iso);
-    return `<small class="due ${days < 0 ? "late" : days <= 3 ? "soon" : ""}">سررسید: ${Jalali.format(iso)}، ${dueWhen(days)}</small>`;
+    return `<small class="due ${days < 0 ? "late" : days <= 3 ? "soon" : ""}">سررسید: ${Jalali.format(iso)}</small>`;
   }
   function refreshDays(box) {
     const dSel = $('[data-part="d"]', box);
@@ -591,6 +591,7 @@
         ${rate === null ? "" : `<div class="note" style="margin:10px 0 0">نرخ پس‌انداز: <b class="${rate < 0 ? "neg" : "pos"}">${rate < 0 ? `\u2066−${fa(-rate)}\u2069` : fa(rate)}٪</b> از درآمد</div>`}
       </div>`;
     }
+    const budgeted = Store.categories("expense").filter((c) => c.budget);
     html += `<div class="section-title">سهم دسته‌ها از هزینه‌ها</div><div class="card">`;
     if (!total)
       html += `<div class="empty" style="padding:20px"><b>در این ماه هزینه‌ای ثبت نشده است</b></div>`;
@@ -603,6 +604,9 @@
         )
         .join("")}</div>`;
       html += `<p class="note" style="margin:8px 0 0">برای دیدن تراکنش‌های هر دسته روی آن بزنید.</p>`;
+      // budget hint belongs with the other category hint, only when no budget exists yet
+      if (!budgeted.length && items.some((it) => it.catId && Store.cat(it.catId)))
+        html += `<p class="note" style="margin:8px 0 0">برای هر دسته‌ی هزینه می‌توانید در «تنظیمات» بودجه‌ی ماهانه تعیین کنید.</p>`;
     }
     html += `</div>`;
 
@@ -613,11 +617,10 @@
         html += `<div class="row" style="padding:9px 0"><span class="grow">بازپرداخت بدهی</span><span class="amt">${money(st.paid)}</span></div>`;
       if (st.received)
         html += `<div class="row" style="padding:9px 0"><span class="grow">دریافت طلب</span><span class="amt">${money(st.received)}</span></div>`;
-      html += `</div><div style="margin-top:6px;font-size:13px;color:var(--muted)">این مبلغ‌ها در درآمد، هزینه و تراز ماه آمده‌اند، اما در سهم دسته‌ها نیستند.</div></div>`;
+      html += `</div><p class="note" style="margin:8px 0 0">این مبلغ‌ها در درآمد، هزینه و تراز ماه آمده‌اند، اما در سهم دسته‌ها نیستند.</p></div>`;
     }
 
     // budgets
-    const budgeted = Store.categories("expense").filter((c) => c.budget);
     if (budgeted.length) {
       html += `<div class="section-title">بودجه‌ی این ماه</div><div class="list">`;
       budgeted.forEach((c) => {
@@ -631,9 +634,6 @@
           <div class="meta"><span>${moneyZ(used)} از ${money(c.budget)}</span><span>${left >= 0 ? `${money(left)} مانده` : `${money(-left)} بیشتر از سقف`}</span></div></div>`;
       });
       html += `</div>`;
-    } else if (items.some((it) => it.catId && Store.cat(it.catId))) {
-      // hint only once there is a chart with at least one real category
-      html += `<p class="note" style="text-align:center;margin-top:16px">برای هر دسته‌ی هزینه می‌توانید در «تنظیمات» بودجه‌ی ماهانه تعیین کنید.</p>`;
     }
 
     // bars: the 3 months ending at the viewed month, with a y axis; tap a bar for its exact value
@@ -867,18 +867,13 @@
       `<div class="empty"><b>${title}</b>${text}</div>`;
 
     if (t === "debts") {
-      const tot = Store.debtTotals();
-      if (!showDone && nCur)
-        html += `<div class="card summary"><div class="split">
-        <div><small>طلب من</small><b class="${isZero(tot.lent) ? "" : "pos"}">${moneyZ(tot.lent)}</b></div>
-        <div><small>بدهی من</small><b class="${isZero(tot.borrowed) ? "" : "neg"}">${moneyZ(tot.borrowed)}</b></div></div></div>`;
       const row = (d) => {
         const a = d.settleTx
           ? Store.account((Store.tx(d.settleTx) || {}).accountId)
           : null;
         return `<div class="item">
         <div class="head"><b>${esc(d.person)}</b><span class="amt ${d.dir === "lent" ? "income" : ""}" style="${d.dir === "borrowed" ? "color:var(--exp)" : ""}">${money(d.amount)}</span></div>
-        <div class="meta"><span>${d.dir === "lent" ? "به من بدهکار است" : "من بدهکارم"}، ${Jalali.format(d.date)}</span></div>
+        <div class="meta"><span>${d.dir === "lent" ? (d.settled ? "به من بدهکار بود" : "به من بدهکار است") : d.settled ? "من بدهکار بودم" : "من بدهکارم"}</span></div>
         ${!d.settled && d.due ? dueLine(d.due) : ""}
         ${d.note ? `<small>${esc(d.note)}</small>` : ""}
         ${d.settled && d.settledAt ? `<small>تسویه: ${Jalali.format(d.settledAt)}${a ? `، ${esc(accName(a))}` : ""}</small>` : ""}
@@ -1836,12 +1831,13 @@
         toast("مبلغ را وارد کنید");
         return;
       }
-      if (readDate(f, "date") > today()) {
-        toast("تاریخ نمی‌تواند در آینده باشد");
+      const date = readDate(f, "date");
+      if (date > today()) {
+        toast("تاریخ ثبت نمی‌تواند در آینده باشد");
         return;
       }
       const due = readDue(f, "due");
-      if (due && due < readDate(f, "date")) {
+      if (due && due < date) {
         toast("سررسید نمی‌تواند قبل از تاریخ ثبت باشد");
         return;
       }
@@ -1850,7 +1846,7 @@
         amount,
         dir: segValue(f, "dir"),
         note: f.elements.note.value.trim(),
-        date: readDate(f, "date"),
+        date,
         due,
       };
       if (f.dataset.id) data.id = f.dataset.id;
@@ -1909,6 +1905,10 @@
         toast("مبلغ هدف را وارد کنید");
         return;
       }
+      if (saved > target) {
+        toast("مبلغ پس‌انداز نمی‌تواند از مبلغ هدف بیشتر باشد");
+        return;
+      }
       const data = { title, target, saved, due: readDue(f, "due") };
       if (f.dataset.id) data.id = f.dataset.id;
       Store.saveGoal(data);
@@ -1920,6 +1920,16 @@
       const amount = parseMoney($("#amount", f).value);
       if (!(amount > 0)) {
         toast("مبلغ را وارد کنید");
+        return;
+      }
+      const g = Store.goals().find((x) => x.id === f.dataset.id);
+      const left = g ? g.target - g.saved : 0;
+      if (left <= 0) {
+        toast("این هدف کامل شده است");
+        return;
+      }
+      if (amount > left) {
+        toast(`مبلغ بیشتر از باقی‌مانده‌ی هدف است (حداکثر ${money(left)})`);
         return;
       }
       Store.addToGoal(f.dataset.id, amount);
