@@ -641,7 +641,7 @@
     const ticks = [0, 1, 2, 3, 4].map((k) => (top * k) / 4);
     const emptyChart = !months.some((m) => m.income > 0 || m.expense > 0);
     const tickText = (v) =>
-      emptyChart || isZero(v) ? DASH : `${compactMoney(v)} ${Store.unitLabel()}`;
+      isZero(v) ? "" : emptyChart ? DASH : `${compactMoney(v)} ${Store.unitLabel()}`;
     html += `<div class="section-title">درآمد و هزینه‌ی ۳ ماه اخیر</div><div class="card">
       <div class="chart">
         <div class="yaxis">${ticks.map((v, k) => `<span style="top:${100 - k * 25}%">${tickText(v)}</span>`).join("")}</div>
@@ -666,7 +666,7 @@
           <div class="bartip" hidden></div>
         </div>
       </div>
-      <div class="key" style="justify-content:flex-end"><span><i style="background:var(--inc)"></i>درآمد</span><span><i style="background:var(--exp)"></i>هزینه</span></div>${emptyChart ? "" : `<p class="note" style="margin:8px 0 0">برای دیدن مقدار دقیق، روی هر ستون بزنید.</p>`}</div>`;
+      ${emptyChart ? "" : `<p class="note" style="margin:12px 0 0">برای دیدن مقدار دقیق، روی هر ستون بزنید.</p>`}</div>`;
     view.innerHTML = html;
   }
 
