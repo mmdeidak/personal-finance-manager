@@ -1,6 +1,6 @@
 /* Service worker: caches the app shell so the app works offline.
  * Bump VERSION whenever you change any file listed in ASSETS. */
-const VERSION = "1.1.6";
+const VERSION = "1.2.0";
 const CACHE = `pfm-${VERSION}`;
 const ASSETS = [
   "./",
