@@ -642,7 +642,7 @@
     const emptyChart = !months.some((m) => m.income > 0 || m.expense > 0);
     const tickText = (v) =>
       isZero(v) ? "" : emptyChart ? DASH : `${compactMoney(v)} ${Store.unitLabel()}`;
-    html += `<div class="section-title">درآمد و هزینه‌ی ۳ ماه اخیر</div><div class="card">
+    html += `<div class="section-title">درآمد و هزینه، ۳ ماه اخیر</div><div class="card">
       <div class="chart">
         <div class="yaxis">${ticks.map((v, k) => `<span style="top:${100 - k * 25}%">${tickText(v)}</span>`).join("")}</div>
         <div class="plot">
@@ -1009,8 +1009,7 @@
       <div class="list">${Store.categories("income").map(catRow).join("")}</div>
       <div class="stack"><button class="btn ghost" data-act="addCat">＋ دسته‌ی جدید</button></div>
 
-      <div class="section-title">تراکنش‌های تکراری</div>
-      ${rec ? `<div class="list">${rec}</div>` : `<p class="note" style="margin:0 4px">تراکنش‌هایی که هنگام ثبت، گزینه‌ی «تکرار هر ماه» برای آن‌ها فعال شود، در این قسمت نمایش داده می‌شوند.</p>`}
+      ${rec ? `<div class="section-title">تراکنش‌های تکراری</div><div class="list">${rec}</div>` : ""}
 
       <div class="section-title">پشتیبان‌گیری</div>
       <div class="card">
