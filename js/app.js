@@ -425,7 +425,7 @@
 
     html += list.length
       ? listHTML(list, false)
-      : `<div class="empty"><b>هنوز تراکنشی ثبت نشده</b>برای ثبت اولین تراکنش، از دکمه‌ی «تراکنش» استفاده کنید.</div>`;
+      : `<div class="empty"><b>هنوز تراکنشی ثبت نشده</b>برای ثبت اولین تراکنش، از دکمه‌ی «+\u00A0تراکنش» استفاده کنید.</div>`;
     view.innerHTML = html;
   }
 
@@ -681,7 +681,7 @@
     const list = Store.accounts();
     let html = `<div class="topbar"><h1 style="font-size:20px;padding:6px 4px">حساب‌ها</h1></div>`;
     if (!list.length) {
-      html += `<div class="empty"><b>هنوز حسابی ثبت نشده</b>برای ثبت حساب بانکی و پیگیری موجودی، از دکمه‌ی «حساب» استفاده کنید.</div>`;
+      html += `<div class="empty"><b>هنوز حسابی ثبت نشده</b>برای ثبت حساب بانکی و پیگیری موجودی، از دکمه‌ی «+\u00A0حساب» استفاده کنید.</div>`;
     } else {
       const tot = Store.totalBalance();
       html += `<div class="card summary"><div class="label">مجموع موجودی</div>
